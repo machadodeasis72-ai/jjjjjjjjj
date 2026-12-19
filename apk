@@ -1,0 +1,36 @@
+name: APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir o zip
+        run: unzip -o ./*.zip
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r26d
+      - run: cargo install cargo-apk --locked
+      - name: Chave
+        run: keytool -genkey -keystore "$RUNNER_TEMP/k.jks" -alias a -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=agatha"
+      - name: Compilar APK 32 bits
+        env:
+          ANDROID_NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          CARGO_APK_RELEASE_KEYSTORE: ${{ runner.temp }}/k.jks
+          CARGO_APK_RELEASE_KEYSTORE_PASSWORD: android
+        run: cargo apk build --release
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Agatha APK ${{ github.run_number }}
+          files: target/release/apk/*.apk
